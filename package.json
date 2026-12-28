@@ -1,0 +1,46 @@
+{
+  "private": true,
+  "name": "calamo",
+  "version": "1.0.0",
+  "description": "",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "homepage": "https://github.com/RubensRafael/calamo-oss#readme",
+  "bugs": {
+    "url": "https://github.com/RubensRafael/calamo-oss/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RubensRafael/calamo-oss.git"
+  },
+  "license": "AGPL-3.0-only",
+  "author": "",
+  "main": "index.js",
+  "packageManager": "npm@11.6.1",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint:fix",
+    "type:check": "turbo run type:check",
+    "format": "turbo run format",
+    "format:check": "turbo run format:check",
+    "db:migrate": "turbo run db:migrate",
+    "db:generate": "turbo run db:generate",
+    "db:seed": "turbo run db:seed",
+    "db:seed:data": "turbo run db:seed:data",
+    "db:bootstrap": "npm run db:seed && npm run db:seed:data",
+    "test:backend": "turbo run test:backend",
+    "test:unit": "turbo run test:unit",
+    "ci:local": "turbo run build && turbo run type:check && turbo run lint && turbo run format:check && turbo run test:unit",
+    "prepare": "husky",
+    "weaver:setup": "git clone https://github.com/RubensRafael/weaver.git weaver",
+    "weaver:dev": "cd weaver && npm install && npm run dev"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "turbo": "latest"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@calamo/shared",
+  "version": "0.0.0",
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "jest": "^30.3.0",
+    "ts-jest": "^29.4.9",
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@calamo/db": "*",
+    "zod": "^4.1.12"
+  },
+  "scripts": {
+    "dev": "tsc --watch",
+    "type:check": "tsc --noEmit",
+    "build": "tsc",
+    "test:unit": "jest"
+  },
+  "exports": {
+    ".": {
+      "default": "./dist/index.js",
+      "types": "./index.ts"
+    }
+  }
+}

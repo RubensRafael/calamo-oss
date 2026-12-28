@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "calamo",
+  "compatibility_date": "2024-12-30",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  // Keep vars set in Cloudflare dashboard — do not overwrite on deploy
+  "keep_vars": true,
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "calamo"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "env": {
+    "staging": {
+      "name": "calamo-staging",
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "calamo-staging"
+        }
+      ],
+      "images": {
+        "binding": "IMAGES"
+      }
+    }
+  }
+}

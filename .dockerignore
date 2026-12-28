@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+.git
+.github
+.turbo
+**/dist
+apps/macaw
+weaver
+*.md
+.env*
+

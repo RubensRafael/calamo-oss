@@ -1,0 +1,421 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum FieldType {
+  TEXT
+  NUMBER
+  UUID
+  DATETIME
+  ENUM
+  PASSWORD
+}
+
+enum OnDeleteBehavior {
+  RESTRICT
+  SET_NULL
+  CASCADE
+}
+
+model User {
+  id          String   @id @default(cuid(2))
+  firstName   String
+  lastName    String?
+  email       String   @unique
+  password    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  isSuperUser Boolean  @default(false)
+
+  memberInfo TeamMember[]
+}
+
+enum PlanTier {
+  BASE
+  PRO
+}
+
+enum TeamMigrationStatus {
+  IDLE
+  MIGRATING
+  STUCK
+}
+
+/// Lifecycle status of a team's subscription. The first three are our own
+/// states (never derived from Stripe); the rest mirror Stripe statuses mapped
+/// in the billing code.
+enum SubscriptionStatus {
+  /// Created with neither a trial nor a Stripe subscription (default).
+  BILLING_AND_TRIAL_UNSET
+  /// In our free trial.
+  TRIALING
+  /// Trial ended without paying.
+  TRIAL_EXPIRED
+  ACTIVE
+  PAST_DUE
+  PAUSED
+  CANCELED
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  UNPAID
+  /// Plan change to PRO submitted; waiting for payment confirmation.
+  PENDING_MOVING_TO_PRO
+  /// Plan change to BASE submitted; waiting for Stripe to apply.
+  PENDING_MOVING_TO_BASE
+  /// Plan change to PRO expired without payment — user must retry.
+  ERROR_MOVING_TO_PRO
+  /// Plan change to BASE expired without applying — user must retry.
+  ERROR_MOVING_TO_BASE
+}
+
+model Team {
+  id                   String              @id @default(cuid(2))
+  name                 String
+  slug                 String              @unique
+  plan                 PlanTier            @default(BASE)
+  trialStartedAt       DateTime?
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  stripePeriodStart    DateTime?
+  stripePeriodEnd      DateTime?
+  subscriptionStatus   SubscriptionStatus
+  neonDatabaseId       String?
+  neonDatabaseUrl      String?
+  migrationStatus      TeamMigrationStatus @default(IDLE)
+  migrationError       Json?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  members  TeamMember[]
+  projects Project[]
+}
+
+model TeamMember {
+  id        String   @id @default(cuid(2))
+  role      Role
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId String
+}
+
+model Project {
+  id              String              @id @default(cuid(2))
+  slug            String              @unique
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  migrationStatus TeamMigrationStatus @default(IDLE)
+  migrationError  Json?
+
+  neonDatabaseId           String?
+  neonDatabaseUrl          String?
+  stripeSubscriptionItemId String?
+
+  team          Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId        String
+  objects       ObjectDefinition[]
+  actions       ActionDefinition[]
+  apiKeys       ApiKey[]
+  migrations    SchemaMigration[]
+  scopeGroups   ScopeGroup[]
+  endUserTokens EndUserToken[]
+  authConfig    ProjectAuthConfig?
+
+  @@index([teamId])
+}
+
+model ProjectAuthConfig {
+  projectId       String  @id
+  logoUrl         String?
+  primaryColor    String?
+  instructionText String?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model ScopeGroup {
+  id        String   @id @default(cuid(2))
+  projectId String
+  name      String
+  /// snake_case, unique per project — used in the API to reference the group without knowing its ID
+  slug      String
+  /// IDs of allowed ActionDefinitions; stale IDs (deleted actions) are silently ignored
+  actionIds String[]
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, slug])
+  @@index([projectId])
+}
+
+model EndUserToken {
+  id              String    @id @default(cuid(2))
+  projectId       String
+  tokenHash       String    @unique
+  prefix          String
+  name            String
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  /// Slugs of scope groups restricting this token. Empty = full access.
+  scopeGroupSlugs String[]
+  metadata        Json?
+  /// Origin of the token: "api" | "command" | "oauth"
+  source          String
+  createdAt       DateTime  @default(now())
+  lastUsedAt      DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model ApiKey {
+  id        String    @id @default(cuid(2))
+  projectId String
+  label     String
+  keyHash   String    @unique
+  prefix    String
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model ObjectDefinition {
+  id            String   @id @default(cuid(2))
+  projectId     String
+  name          String
+  pluralName    String
+  singularLabel String
+  pluralLabel   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  project Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fields  FieldDefinition[]
+
+  @@unique([projectId, name])
+  @@unique([projectId, pluralName])
+  @@index([projectId])
+}
+
+model FieldDefinition {
+  id                     String           @id @default(cuid(2))
+  objectId               String
+  name                   String
+  label                  String
+  type                   FieldType
+  isVisible              Boolean          @default(true)
+  isCreatable            Boolean          @default(true)
+  isUpdatable            Boolean          @default(true)
+  isRequired             Boolean          @default(false)
+  isNullable             Boolean          @default(false)
+  isUnique               Boolean          @default(false)
+  numberDisplayPrecision Int?
+  /// Allowed string values when `type = ENUM`. Stored as a Postgres text[].
+  enumValues             String[]
+  /// Plural name of the target object when this field is a belongs-to FK;
+  /// only valid alongside `type = UUID`. Postgres enforces the constraint.
+  relatesTo              String?
+  /// True when the FK is part of a 1:1 relation (UNIQUE constraint on the column).
+  /// Only valid when relatesTo is set.
+  isOneToOne             Boolean          @default(false)
+  /// Controls the Postgres ON DELETE action for the FK constraint.
+  /// Only meaningful when relatesTo is set. SET_NULL requires isNullable = true.
+  onDelete               OnDeleteBehavior @default(RESTRICT)
+  /// When true, this field's value is included in end-user token metadata via ISSUE_TOKEN.
+  isAuthTokenMetadata    Boolean          @default(false)
+  /// Scalar default (string or number) applied at insert time when a creatable
+  /// field is omitted. Lets a NOT NULL column accept writes that don't set it.
+  defaultValue           Json?
+  validations            Json?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  object ObjectDefinition @relation(fields: [objectId], references: [id], onDelete: Cascade)
+
+  @@unique([objectId, name])
+  @@index([objectId])
+}
+
+enum HttpMethod {
+  GET
+  POST
+  PATCH
+  DELETE
+}
+
+enum ActionType {
+  function
+  route
+}
+
+model ActionDefinition {
+  id          String      @id @default(cuid(2))
+  projectId   String
+  name        String
+  description String?
+  type        ActionType  @default(function)
+  method      HttpMethod?
+  path        String?
+  inputs      Json        @default("[]")
+  steps       Json
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  publishedVersionId String?         @unique
+  publishedVersion   ActionVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
+  versions           ActionVersion[] @relation("ActionVersions")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model ActionVersion {
+  id          String   @id @default(cuid(2))
+  actionId    String
+  steps       Json
+  inputs      Json
+  publishedBy String
+  createdAt   DateTime @default(now())
+
+  action          ActionDefinition  @relation("ActionVersions", fields: [actionId], references: [id], onDelete: Cascade)
+  publishedAction ActionDefinition? @relation("PublishedVersion")
+
+  @@index([actionId])
+}
+
+model SchemaMigration {
+  id           String    @id @default(cuid(2))
+  projectId    String
+  seq          Int
+  description  String
+  sql          String
+  operation    String
+  payload      Json
+  appliedAt    DateTime  @default(now())
+  rolledBackAt DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, seq])
+  @@index([projectId])
+}
+
+enum RunSource {
+  DASHBOARD
+  API
+  END_USER
+  MCP
+  INTERNAL
+}
+
+enum RunEnv {
+  STAGING
+  PROD
+}
+
+/// Append-only telemetry: one row per action invocation. No FK to Team/Project
+/// so usage history survives entity deletion. Collection only — not enforced.
+/// `source` is who called; `env` is which schema was touched (independent dims).
+model UsageEvent {
+  id         String    @id @default(cuid(2))
+  teamId     String
+  projectId  String
+  actionId   String
+  source     RunSource
+  env        RunEnv
+  occurredAt DateTime  @default(now())
+
+  @@index([projectId, occurredAt])
+  @@index([teamId, occurredAt])
+}
+
+// ─── Condor admin ────────────────────────────────────────────────────────────
+
+model AdminUser {
+  id        String   @id @default(cuid(2))
+  email     String   @unique
+  name      String
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  replies EmailMessage[]
+}
+
+enum ConversationStatus {
+  OPEN
+  RESOLVED
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+/// A thread of email messages grouped by sender + normalized subject.
+/// Intentionally decoupled from User — senders may not have a Calamo account.
+model EmailConversation {
+  id        String             @id @default(cuid(2))
+  fromEmail String
+  fromName  String?
+  subject   String
+  status    ConversationStatus @default(OPEN)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  messages EmailMessage[]
+
+  @@index([fromEmail])
+  @@index([status])
+}
+
+model EmailMessage {
+  id             String           @id @default(cuid(2))
+  conversationId String
+  direction      MessageDirection
+  /// RFC 2822 Message-ID header — used to build In-Reply-To / References chains.
+  messageId      String?          @unique
+  /// Resend's internal email_id — used to lazily fetch body on demand.
+  resendId       String?
+  fromEmail      String
+  fromName       String?
+  toEmail        String
+  subject        String
+  /// Fetched lazily from Resend when an admin opens the message; persisted after first fetch.
+  htmlBody       String?
+  sentAt         DateTime         @default(now())
+  /// Set only for OUTBOUND messages.
+  adminUserId    String?
+
+  conversation EmailConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  adminUser    AdminUser?        @relation(fields: [adminUserId], references: [id])
+
+  @@index([conversationId])
+}
