@@ -47,3 +47,7 @@ URLs locally, see [SUBDOMAIN-LOCAL-SETUP.md](SUBDOMAIN-LOCAL-SETUP.md).
 ## License
 
 [AGPL-3.0](LICENSE)
+
+## About this repository
+
+Calamo was developed in a private repository and moved here in December 2026. The earlier commit history was not included, so this repository starts from a single initial commit.
