@@ -51,3 +51,5 @@ URLs locally, see [SUBDOMAIN-LOCAL-SETUP.md](SUBDOMAIN-LOCAL-SETUP.md).
 ## About this repository
 
 Calamo was developed in a private repository and moved here in December 2026. The earlier commit history was not included, so this repository starts from a single initial commit.
+
+To learn more about the project, watch the [demo on YouTube](https://www.youtube.com/watch?v=6l4rlK88wrg) or read the [post on LinkedIn](https://lnkd.in/p/dZtZZDdx).
